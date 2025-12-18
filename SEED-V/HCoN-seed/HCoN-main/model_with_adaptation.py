@@ -161,10 +161,13 @@ class HCoN_With_Adaptation(nn.Module):
                 if module.bias is not None:
                     nn.init.zeros_(module.bias)
 
-    def extract_features(self, x0, hx1, hx2, hx3, hy1, hy2, hy3, y0):
+    def extract_features(self, x0, hx1, hx2, hx3, hy1, hy2, hy3, y0, return_hypergraph=False):
         """
         提取图卷积特征，用于迁移学习
         支持批处理
+        
+        Args:
+            return_hypergraph: 是否返回超图重构 h_hat
         """
         neg_slope = 0.2
         
@@ -172,6 +175,7 @@ class HCoN_With_Adaptation(nn.Module):
         if len(x0.shape) == 3:  # [batch_size, num_nodes, feat_dim]
             batch_size = x0.shape[0]
             batch_features = []
+            hypergraph_hats = [] if return_hypergraph else None
             
             for i in range(batch_size):
                 x_sample = x0[i]  # [num_nodes, feat_dim]
@@ -203,9 +207,16 @@ class HCoN_With_Adaptation(nn.Module):
                 x2_reshaped = self.dropout(x2_reshaped)  # 添加dropout
                 
                 batch_features.append(x2_reshaped)
+                
+                if return_hypergraph:
+                    hypergraph_hats.append(h_hat)
             
             # 合并批次特征
             batch_features = torch.cat(batch_features, dim=0)  # [batch_size, nclass*62]
+            
+            if return_hypergraph:
+                hypergraph_hats = torch.stack(hypergraph_hats, dim=0)  # [batch_size, num_nodes, num_hyperedges]
+                return batch_features, hypergraph_hats
             
         else:  # 单个样本 [num_nodes, feat_dim]
             # layer 1
@@ -232,6 +243,9 @@ class HCoN_With_Adaptation(nn.Module):
             # 调整输入形状
             batch_features = x2.reshape(1, -1)
             batch_features = self.ln(batch_features)
+            
+            if return_hypergraph:
+                return batch_features, h_hat
         
         return batch_features
     
@@ -247,8 +261,11 @@ class HCoN_With_Adaptation(nn.Module):
             domain_id: 域ID（用于迁移学习）
             return_features: 是否返回中间特征
         """
-        # 提取图卷积特征
-        batch_features = self.extract_features(x0, hx1, hx2, hx3, hy1, hy2, hy3, y0)
+        # 提取图卷积特征和超图重构
+        if return_features:
+            batch_features, hypergraph_hat = self.extract_features(x0, hx1, hx2, hx3, hy1, hy2, hy3, y0, return_hypergraph=True)
+        else:
+            batch_features = self.extract_features(x0, hx1, hx2, hx3, hy1, hy2, hy3, y0, return_hypergraph=False)
         
         # 通过简化的时序编码器
         encoded_features = self.temporal_encoder(batch_features)  # [batch_size, 128]
@@ -274,7 +291,7 @@ class HCoN_With_Adaptation(nn.Module):
                     domain_loss = self.mmd_loss(self.source_features, adaptation_features)
         
         if return_features:
-            return x_output, domain_loss, adaptation_features, batch_features
+            return x_output, domain_loss, adaptation_features, hypergraph_hat
         else:
             return x_output, domain_loss, adaptation_features
 

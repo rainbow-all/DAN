@@ -118,7 +118,7 @@ def load_real_seedv_subject(subject_id, dataset_path=None):
     return X_arr, y_arr, None
 
 
-def simple_cross_subject_training(epochs=30, batch_size=8, quick=False, use_domain_adaptation=False):
+def simple_cross_subject_training(epochs=30, batch_size=32, quick=False, use_domain_adaptation=False):
     """简化的跨被试迁移学习训练
 
     Args:
@@ -372,9 +372,9 @@ def simple_cross_subject_training(epochs=30, batch_size=8, quick=False, use_doma
             y_batch = y_train_final[batch_indices]
 
             try:
-                # 准备批次数据 - 使用测试被试的超图
-                hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, _ = prepare_batch_data(
-                    X_batch, H_test, device
+                # 准备批次数据 - 使用训练超图
+                hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, Y = prepare_batch_data(
+                    X_batch, H, device
                 )
 
                 # 准备标签 (使用扩展后的标签，已经是1维)
@@ -383,7 +383,7 @@ def simple_cross_subject_training(epochs=30, batch_size=8, quick=False, use_doma
                 # 前向传播
                 optimizer.zero_grad()
 
-                outputs = model(hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, _)
+                outputs = model(hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, Y)
 
                 if isinstance(outputs, tuple):
                     main_output = outputs[0]
@@ -460,16 +460,16 @@ def simple_cross_subject_training(epochs=30, batch_size=8, quick=False, use_doma
             y_batch = y_test_final[i:i+batch_size]
 
             try:
-                # 准备批次数据 - 使用测试被试的超图
-                hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, _ = prepare_batch_data(
-                    X_batch, H_test, device
+                # 准备批次数据 - 使用训练超图
+                hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, Y = prepare_batch_data(
+                    X_batch, H, device
                 )
 
                 # 准备标签 (使用扩展后的标签，已经是1维)
                 labels = torch.LongTensor(y_batch).to(device)
 
                 # 前向传播
-                outputs = model(hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, _)
+                outputs = model(hx1, hx2, hx3, X_tensor, hy1, hy2, hy3, Y)
 
                 if isinstance(outputs, tuple):
                     main_output = outputs[0]
@@ -597,7 +597,7 @@ def simple_cross_subject_training(epochs=30, batch_size=8, quick=False, use_doma
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Simple cross-subject training for SEED-V HCoN')
     parser.add_argument('--epochs', type=int, default=30, help='number of training epochs')
-    parser.add_argument('--batch-size', type=int, default=8, help='training batch size')
+    parser.add_argument('--batch-size', type=int, default=32, help='training batch size')
     parser.add_argument('--quick', action='store_true', help='quick mode: use only first 10 samples per subject')
     parser.add_argument('--use-domain-adaptation', action='store_true', help='enable domain adaptation during training')
 

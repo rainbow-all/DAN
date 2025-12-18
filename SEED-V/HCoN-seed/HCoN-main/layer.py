@@ -56,7 +56,7 @@ class GraphConvolutionX(Module):
         output2 = SparseMM.apply(support5, support4)
         
         if self.bias is not None:
-            return output1 + self.bias,output2+self.bias
+            return output1 + self.bias, output2 + self.bias
         else:
             return output1,output2
 
@@ -116,7 +116,7 @@ class GraphConvolutionY(Module):
         output2 = SparseMM.apply(support5, support4)
         
         if self.bias is not None:
-            return output1 + self.bias,output2+self.bias
+            return output1 + self.bias, output2 + self.bias
         else:
             return output1,output2
 
